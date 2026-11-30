@@ -7,6 +7,8 @@ import QtQuick.Layouts
 Item {
     id: pane
     property int currentRow: rows.count > 0 ? 0 : -1
+    property int keepIssue: -1
+    onCurrentChanged: if (current) keepIssue = current.issue
     readonly property var rows: backend.issueModel
     readonly property var current: (rows.revision, currentRow >= 0 && currentRow < rows.count ? rows.get(currentRow) : null)
     readonly property var preview: current && current.resource >= 0
@@ -29,8 +31,18 @@ Item {
     Connections {
         target: pane.rows
         function onReset() {
-            if (pane.currentRow >= pane.rows.count)
+            const kept = pane.keepIssue >= 0 ? pane.rows.find("issue", pane.keepIssue) : -1
+            if (kept >= 0)
+                pane.currentRow = kept
+            else if (pane.currentRow >= pane.rows.count)
                 pane.currentRow = pane.rows.count - 1
+        }
+    }
+    Connections {
+        target: backend
+        function onFileChanged() {
+            pane.keepIssue = -1
+            pane.currentRow = pane.rows.count > 0 ? 0 : -1
         }
     }
 
@@ -61,7 +73,7 @@ Item {
                         Label {
                             text: parent.modelData.label
                             color: parent.modelData.count > 0 ? win.textColor : win.muted
-                            font.pixelSize: 12
+                            font.pixelSize: win.px(12)
                         }
                     }
                 }
@@ -69,15 +81,16 @@ Item {
                 Label {
                     text: qsTr("Structural checks only: no profiles, terminology, or invariants")
                     color: win.muted
-                    font.pixelSize: 11
+                    font.pixelSize: win.px(11)
                     elide: Text.ElideRight
                     Layout.maximumWidth: pane.width * 0.4
                 }
                 Button {
                     focusPolicy: Qt.NoFocus
+                    Material.roundedScale: theme.roundedScale
                     flat: true
                     text: backend.sortBySeverity ? qsTr("Sorted by severity (S)") : qsTr("In file order (S)")
-                    font.pixelSize: 12
+                    font.pixelSize: win.px(12)
                     onClicked: backend.sortBySeverity = !backend.sortBySeverity
                 }
             }
@@ -113,7 +126,7 @@ Item {
                         anchors.rightMargin: 8
                         anchors.topMargin: 2
                         radius: Math.min(4, theme.radius)
-                        color: row.selected ? Qt.rgba(1, 1, 1, 0.07) : hover.hovered ? Qt.rgba(1, 1, 1, 0.03) : "transparent"
+                        color: row.selected ? win.selected : hover.hovered ? win.hover : "transparent"
                         Rectangle {
                             visible: row.selected
                             width: 3
@@ -141,7 +154,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: win.severityLabel(row.model.severity)
                                 color: win.severityColor(row.model.severity)
-                                font.pixelSize: 11
+                                font.pixelSize: win.px(11)
                                 font.bold: true
                             }
                         }
@@ -152,14 +165,14 @@ Item {
                             Label {
                                 text: row.model.message
                                 color: win.textColor
-                                font.pixelSize: 13
+                                font.pixelSize: win.px(13)
                                 wrapMode: Text.WordWrap
                                 Layout.fillWidth: true
                             }
                             Label {
                                 text: row.model.location
                                 color: win.muted
-                                font.pixelSize: 11
+                                font.pixelSize: win.px(11)
                                 font.family: win.mono
                                 elide: Text.ElideMiddle
                                 Layout.fillWidth: true
@@ -203,7 +216,7 @@ Item {
                     Label {
                         text: pane.preview ? pane.preview.label : qsTr("The file as a whole")
                         color: win.textColor
-                        font.pixelSize: 14
+                        font.pixelSize: win.px(14)
                         font.bold: true
                         font.family: win.mono
                         elide: Text.ElideMiddle
@@ -223,7 +236,7 @@ Item {
                         visible: pane.preview !== null
                         text: qsTr("Enter opens it in Resources")
                         color: win.muted
-                        font.pixelSize: 11
+                        font.pixelSize: win.px(11)
                     }
                 }
             }

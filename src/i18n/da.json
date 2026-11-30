@@ -7,9 +7,18 @@
   "Dates are written like 2024-01-31.": "Datoer skrives som 2024-01-31.",
   "Clear": "Ryd",
   "Done": "Færdig",
-  "%n errors": { "one": "%n fejl", "other": "%n fejl" },
-  "%n warnings": { "one": "%n advarsel", "other": "%n advarsler" },
-  "%n info": { "one": "%n info", "other": "%n info" },
+  "%n errors": {
+    "one": "%n fejl",
+    "other": "%n fejl"
+  },
+  "%n warnings": {
+    "one": "%n advarsel",
+    "other": "%n advarsler"
+  },
+  "%n info": {
+    "one": "%n info",
+    "other": "%n info"
+  },
   "Structural checks only: no profiles, terminology, or invariants": "Kun strukturelle tjek: ingen profiler, terminologi eller invarianter",
   "Sorted by severity (S)": "Sorteret efter alvor (S)",
   "In file order (S)": "I filens rækkefølge (S)",
@@ -21,7 +30,10 @@
   "Error": "Fejl",
   "Warning": "Advarsel",
   "Info": "Info",
-  "%1 · %n resources": { "one": "%1 · %n ressource", "other": "%1 · %n ressourcer" },
+  "%1 · %n resources": {
+    "one": "%1 · %n ressource",
+    "other": "%1 · %n ressourcer"
+  },
   "Timeline": "Tidslinje",
   "Resources": "Ressourcer",
   "Issues (%1)": "Fund (%1)",
@@ -30,7 +42,10 @@
   "Filtered": "Filtreret",
   "Search text and codes": "Søg i tekst og koder",
   "Search  /": "Søg  /",
-  "%n patients": { "one": "%n patient", "other": "%n patienter" },
+  "%n patients": {
+    "one": "%n patient",
+    "other": "%n patienter"
+  },
   "Structural checks only · Not for clinical decision-making · ? for shortcuts": "Kun strukturelle tjek · Ikke til kliniske beslutninger · ? for genveje",
   "Open a FHIR R4 file": "Åbn en FHIR R4-fil",
   "A resource, a Bundle, or an NDJSON bulk export. The file is only read, never changed.": "En ressource, et Bundle eller en NDJSON-masseeksport. Filen bliver kun læst, aldrig ændret.",
@@ -64,7 +79,10 @@
   "Quit": "Afslut",
   "Shortcuts": "Genveje",
   "fhir runs structural checks only. It is not a certified validator and is not for clinical decision-making.": "fhir udfører kun strukturelle tjek. Det er ikke en certificeret validator og er ikke til kliniske beslutninger.",
-  "%n events": { "one": "%n hændelse", "other": "%n hændelser" },
+  "%n events": {
+    "one": "%n hændelse",
+    "other": "%n hændelser"
+  },
   "No events match the filter or search": "Ingen hændelser matcher filteret eller søgningen",
   "This file has no dated events": "Filen har ingen daterede hændelser",
   "Clear filter": "Ryd filter",
@@ -73,7 +91,10 @@
   "Patient": "Patient",
   "Resource": "Ressource",
   "Codes": "Koder",
-  "%n readings with this code": { "one": "%n måling med denne kode", "other": "%n målinger med denne kode" },
+  "%n readings with this code": {
+    "one": "%n måling med denne kode",
+    "other": "%n målinger med denne kode"
+  },
   "Show resource  ↵": "Vis ressource  ↵",
   "Single resource": "Enkelt ressource",
   "Bundle": "Bundle",
@@ -87,7 +108,10 @@
   "Unknown error": "Ukendt fejl",
   "Could not export %1: %2": "Kunne ikke eksportere %1: %2",
   "Patient %1": "Patient %1",
-  "%n entries": { "one": "%n post", "other": "%n poster" },
+  "%n entries": {
+    "one": "%n post",
+    "other": "%n poster"
+  },
   "Generated %1": "Oprettet %1",
   "Structural checks only. Not for clinical decision-making.": "Kun strukturelle tjek. Ikke til kliniske beslutninger.",
   "Identifying details redacted.": "Identificerende oplysninger er sløret.",
@@ -103,7 +127,6 @@
   "%1 criticality": "%1 kritikalitet",
   "No patient": "Ingen patient",
   "%1 (not in file)": "%1 (ikke i filen)",
-
   "Invalid JSON at line %1, column %2: %3": "Ugyldig JSON i linje %1, kolonne %2: %3",
   "Line %1 is not a JSON object": "Linje %1 er ikke et JSON-objekt",
   "The file is empty": "Filen er tom",
@@ -121,7 +144,6 @@
   "fullUrl is not a valid urn:oid": "fullUrl er ikke en gyldig urn:oid",
   "fullUrl must not be version specific": "fullUrl må ikke være versionsspecifik",
   "fullUrl is neither a urn nor a RESTful Type/id URL": "fullUrl er hverken en urn eller en RESTful Type/id-URL",
-  "fullUrl does not end with %1/%2": "fullUrl slutter ikke med %1/%2",
   "Entries in a transaction or batch need a request": "Poster i en transaction eller batch skal have en request",
   "request.method is required": "request.method er påkrævet",
   "request.method is not a valid HTTP verb": "request.method er ikke et gyldigt HTTP-verbum",
@@ -163,5 +185,17 @@
   "%1.%2.%3[x] is required": "%1.%2.%3[x] er påkrævet",
   "Patient has neither a name nor an identifier": "Patienten har hverken navn eller id",
   "Observation has no value, component, member, or dataAbsentReason": "Observationen har ingen værdi, komponent, medlem eller dataAbsentReason",
-  "Condition has no code, so it doesn't say what the condition is": "Tilstanden har ingen kode, så den siger ikke, hvad tilstanden er"
+  "Condition has no code, so it doesn't say what the condition is": "Tilstanden har ingen kode, så den siger ikke, hvad tilstanden er",
+  "fullUrl does not end with the resource's type and id": "fullUrl slutter ikke med ressourcens type og id",
+  "Entries in a history bundle need a request": "Poster i et historik-bundle skal have en request",
+  "Entries in a history bundle need a response": "Poster i et historik-bundle skal have et response",
+  "A document needs an identifier with a system and a value": "Et dokument skal have en identifikator med system og værdi",
+  "A document needs a timestamp": "Et dokument skal have et tidsstempel",
+  "A document's first resource must be a Composition": "Et dokuments første ressource skal være en Composition",
+  "%1 (contained)": "%1 (indlejret)",
+  "Open": "Åbn",
+  "Export": "Eksportér",
+  "Open FHIR File": "Åbn FHIR-fil",
+  "FHIR JSON": "FHIR JSON",
+  "All files": "Alle filer"
 }

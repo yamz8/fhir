@@ -84,7 +84,7 @@ Item {
                     TypeIcon { type: "Patient"; Layout.alignment: Qt.AlignVCenter }
                     Label {
                         text: row.model.label || ""
-                        font.pixelSize: 14
+                        font.pixelSize: win.px(14)
                         font.bold: true
                         color: win.textColor
                         elide: Text.ElideRight
@@ -93,7 +93,7 @@ Item {
                     Label {
                         text: row.model.header ? qsTr("%n events", "", row.model.count) : ""
                         color: win.muted
-                        font.pixelSize: 11
+                        font.pixelSize: win.px(11)
                     }
                 }
 
@@ -103,7 +103,7 @@ Item {
                     anchors.leftMargin: 8
                     anchors.rightMargin: 8
                     radius: Math.min(4, theme.radius)
-                    color: row.selected ? Qt.rgba(1, 1, 1, 0.07) : hover.hovered ? Qt.rgba(1, 1, 1, 0.03) : "transparent"
+                    color: row.selected ? win.selected : hover.hovered ? win.hover : "transparent"
                     Rectangle {
                         visible: row.selected
                         width: 3
@@ -125,7 +125,7 @@ Item {
                     Label {
                         text: row.model.date || ""
                         color: win.muted
-                        font.pixelSize: 12
+                        font.pixelSize: win.px(12)
                         font.features: { "tnum": 1 }
                         Layout.preferredWidth: 140
                         elide: Text.ElideRight
@@ -133,7 +133,7 @@ Item {
                     Label {
                         text: row.model.summary || ""
                         color: win.textColor
-                        font.pixelSize: 13
+                        font.pixelSize: win.px(13)
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
@@ -146,7 +146,7 @@ Item {
                     Label {
                         text: row.model.type || ""
                         color: win.muted
-                        font.pixelSize: 11
+                        font.pixelSize: win.px(11)
                         horizontalAlignment: Text.AlignRight
                         Layout.preferredWidth: 120
                         elide: Text.ElideRight
@@ -177,6 +177,7 @@ Item {
                 }
                 Button {
                     focusPolicy: Qt.NoFocus
+                    Material.roundedScale: theme.roundedScale
                     visible: backend.filtering
                     text: qsTr("Clear filter")
                     flat: true
@@ -205,13 +206,13 @@ Item {
                     Label {
                         text: pane.detail ? pane.detail.type : ""
                         color: win.muted
-                        font.pixelSize: 12
+                        font.pixelSize: win.px(12)
                     }
                 }
                 Label {
                     text: pane.detail ? pane.detail.summary : ""
                     color: win.textColor
-                    font.pixelSize: 18
+                    font.pixelSize: win.px(18)
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
                 }
@@ -220,55 +221,64 @@ Item {
                     columnSpacing: 14
                     rowSpacing: 6
                     Layout.fillWidth: true
-                    Label { text: qsTr("Date"); color: win.muted; font.pixelSize: 12 }
-                    Label { text: pane.detail ? pane.detail.date : ""; color: win.textColor; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                    Label { text: qsTr("Status"); color: win.muted; font.pixelSize: 12; visible: statusValue.text.length > 0 }
-                    Label { id: statusValue; text: pane.detail ? pane.detail.status : ""; color: win.textColor; font.pixelSize: 12; visible: text.length > 0 }
-                    Label { text: qsTr("Patient"); color: win.muted; font.pixelSize: 12 }
-                    Label { text: pane.detail ? pane.detail.patient : ""; color: win.textColor; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight }
-                    Label { text: qsTr("Resource"); color: win.muted; font.pixelSize: 12 }
-                    Label { text: pane.detail ? pane.detail.label : ""; color: win.textColor; font.pixelSize: 12; font.family: win.mono; Layout.fillWidth: true; elide: Text.ElideMiddle }
-                    Label { text: qsTr("Codes"); color: win.muted; font.pixelSize: 12; visible: codesValue.text.length > 0; Layout.alignment: Qt.AlignTop }
+                    Label { text: qsTr("Date"); color: win.muted; font.pixelSize: win.px(12) }
+                    Label { text: pane.detail ? pane.detail.date : ""; color: win.textColor; font.pixelSize: win.px(12); Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    Label { text: qsTr("Status"); color: win.muted; font.pixelSize: win.px(12); visible: statusValue.text.length > 0 }
+                    Label { id: statusValue; text: pane.detail ? pane.detail.status : ""; color: win.textColor; font.pixelSize: win.px(12); visible: text.length > 0 }
+                    Label { text: qsTr("Patient"); color: win.muted; font.pixelSize: win.px(12) }
+                    Label { text: pane.detail ? pane.detail.patient : ""; color: win.textColor; font.pixelSize: win.px(12); Layout.fillWidth: true; elide: Text.ElideRight }
+                    Label { text: qsTr("Resource"); color: win.muted; font.pixelSize: win.px(12) }
+                    Label { text: pane.detail ? pane.detail.label : ""; color: win.textColor; font.pixelSize: win.px(12); font.family: win.mono; Layout.fillWidth: true; elide: Text.ElideMiddle }
+                    Label { text: qsTr("Codes"); color: win.muted; font.pixelSize: win.px(12); visible: codesValue.text.length > 0; Layout.alignment: Qt.AlignTop }
                     Label {
                         id: codesValue
                         text: pane.detail ? pane.detail.codes.join("\n") : ""
                         visible: text.length > 0
                         color: win.textColor
-                        font.pixelSize: 11
+                        font.pixelSize: win.px(11)
                         font.family: win.mono
                         wrapMode: Text.WrapAnywhere
                         Layout.fillWidth: true
                     }
                 }
 
-                Rectangle {
-                    visible: pane.detail !== null && pane.detail.hasTrend
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 200
-                    Layout.topMargin: 8
-                    radius: theme.radius
-                    color: "#111114"
-                    TrendChart {
-                        anchors.fill: parent
-                        anchors.margins: 12
-                        title: pane.detail && pane.detail.hasTrend ? pane.detail.trendTitle : ""
-                        unit: pane.detail && pane.detail.hasTrend ? pane.detail.trendUnit : ""
-                        points: pane.detail && pane.detail.hasTrend ? pane.detail.trendPoints : []
-                        lineColor: theme.accent
+                Repeater {
+                    model: pane.detail && pane.detail.trends ? pane.detail.trends : []
+                    delegate: ColumnLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: 4
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 160
+                            Layout.topMargin: 8
+                            radius: theme.radius
+                            color: win.panel
+                            TrendChart {
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                title: modelData.title
+                                unit: modelData.unit
+                                points: modelData.points
+                                lineColor: theme.accent
+                                textColor: win.textColor
+                                mutedColor: win.muted
+                                gridColor: win.line
+                            }
+                        }
+                        Label {
+                            text: qsTr("%n readings with this code", "", modelData.count)
+                            color: win.muted
+                            font.pixelSize: win.px(11)
+                        }
                     }
-                }
-                Label {
-                    visible: pane.detail !== null && pane.detail.hasTrend
-                    text: pane.detail && pane.detail.hasTrend ? qsTr("%n readings with this code", "", pane.detail.trendCount) : ""
-                    color: win.muted
-                    font.pixelSize: 11
                 }
 
                 Item { Layout.fillHeight: true }
 
                 Button {
-
                     focusPolicy: Qt.NoFocus
+                    Material.roundedScale: theme.roundedScale
                     text: qsTr("Show resource  ↵")
                     flat: true
                     Layout.alignment: Qt.AlignLeft

@@ -8,6 +8,7 @@
 #include <QDBusObjectPath>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
 #include <QRandomGenerator>
@@ -68,9 +69,13 @@ void registerPortalFilterTypes() {
     Q_UNUSED(registered);
 }
 
+QString portalText(const char *text) {
+    return QCoreApplication::translate("Portal", text);
+}
+
 PortalFileFilter fhirFilter() {
     return {
-        QStringLiteral("FHIR JSON"),
+        portalText("FHIR JSON"),
         {
             {1, QStringLiteral("application/fhir+json")},
             {1, QStringLiteral("application/json")},
@@ -83,7 +88,7 @@ PortalFileFilter fhirFilter() {
 PortalFileFilters fhirFilters() {
     return {
         fhirFilter(),
-        {QStringLiteral("All files"), {{0, QStringLiteral("*")}}},
+        {portalText("All files"), {{0, QStringLiteral("*")}}},
     };
 }
 
@@ -117,28 +122,28 @@ PortalFilePicker::PortalFilePicker(QObject *parent) : FilePicker(parent) {
 
 void PortalFilePicker::openFhir() {
     QVariantMap options;
-    options.insert(QStringLiteral("accept_label"), QStringLiteral("Open"));
+    options.insert(QStringLiteral("accept_label"), portalText("Open"));
     options.insert(QStringLiteral("modal"), true);
     options.insert(QStringLiteral("multiple"), false);
     options.insert(QStringLiteral("current_folder"), portalPathBytes(openFolder()));
     options.insert(QStringLiteral("filters"), QVariant::fromValue(fhirFilters()));
     options.insert(QStringLiteral("current_filter"), QVariant::fromValue(fhirFilter()));
 
-    requestFile(QStringLiteral("OpenFile"), QStringLiteral("Open FHIR File"), options, Action::Open);
+    requestFile(QStringLiteral("OpenFile"), portalText("Open FHIR File"), options, Action::Open);
 }
 
 void PortalFilePicker::saveFile(const QUrl &suggestedUrl, const QString &format) {
     const QFileInfo target(suggestedUrl.toLocalFile());
 
     QVariantMap options;
-    options.insert(QStringLiteral("accept_label"), QStringLiteral("Export"));
+    options.insert(QStringLiteral("accept_label"), portalText("Export"));
     options.insert(QStringLiteral("modal"), true);
     options.insert(QStringLiteral("current_folder"), portalPathBytes(target.absolutePath()));
     options.insert(QStringLiteral("current_name"), target.fileName());
     options.insert(QStringLiteral("filters"), QVariant::fromValue(PortalFileFilters{saveFilter(format)}));
     options.insert(QStringLiteral("current_filter"), QVariant::fromValue(saveFilter(format)));
 
-    requestFile(QStringLiteral("SaveFile"), QStringLiteral("Export"), options, Action::Save);
+    requestFile(QStringLiteral("SaveFile"), portalText("Export"), options, Action::Save);
 }
 
 bool PortalFilePicker::connectToRequestPath(const QString &path) {

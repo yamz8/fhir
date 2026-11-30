@@ -28,10 +28,16 @@ struct Event {
     int patient = -1;   // Patient resource index, or -1
     // Numeric observations that share a patient, code, and unit form a trend.
     QString trendKey;
+    // Every numeric series on this event, including component readings such as
+    // systolic and diastolic, which share the observation but not its code.
+    QStringList trendKeys;
+    QHash<QString, double> trendValues;
+    QHash<QString, QString> trendTitles, trendUnits;
     double value = 0;
     bool numeric = false;
     QString unit, codeText;
     QString searchText; // what search looks in: summary, type, status, and codes
+    QString redactedSearchText; // the same, with free text hidden
 };
 
 struct PatientGroup {
@@ -67,7 +73,7 @@ struct Filter {
     QString text;
     QString patient;     // Patient id or reference, for the command line
 
-    bool matches(const File &file, const Event &event) const;
+    bool matches(const File &file, const Event &event, bool redacted = false) const;
     bool isActive() const { return !types.isEmpty() || from.isValid() || to.isValid() || !text.isEmpty(); }
 };
 

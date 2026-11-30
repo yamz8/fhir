@@ -159,7 +159,7 @@ int timeline(const QStringList &arguments) {
     if (!filter.patient.isEmpty()) {
         bool known = false;
         for (const auto &event : built.events)
-            known = known || filter.matches(file, event);
+            known = known || filter.matches(file, event, redacted);
         if (!known)
             return fail("No events for patient " + filter.patient + ".");
     }

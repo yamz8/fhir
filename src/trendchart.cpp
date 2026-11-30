@@ -149,3 +149,24 @@ void TrendChart::setLineColor(const QColor &color) {
     m_style.line = color;
     emit changed();
 }
+
+void TrendChart::setTextColor(const QColor &color) {
+    if (color == m_style.text)
+        return;
+    m_style.text = color;
+    emit changed();
+}
+
+void TrendChart::setMutedColor(const QColor &color) {
+    if (color == m_style.muted)
+        return;
+    m_style.muted = color;
+    emit changed();
+}
+
+void TrendChart::setGridColor(const QColor &color) {
+    if (color == m_style.grid)
+        return;
+    m_style.grid = color;
+    emit changed();
+}

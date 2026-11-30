@@ -9,9 +9,13 @@ namespace fhir {
 bool isPhiKey(const QString &key) {
     // Notes, comments, conclusions, and free-text values are written by people
     // and can name anyone.
-    static const QSet<QString> keys = {"name", "identifier", "address", "telecom", "birthDate",
-                                       "deceasedDateTime", "photo", "text", "note", "comment",
-                                       "conclusion", "valueString", "patientInstruction"};
+    static const QSet<QString> keys = {"name",           "identifier",     "address",
+                                       "telecom",        "birthDate",      "deceasedDateTime",
+                                       "photo",          "text",           "note",
+                                       "comment",        "conclusion",     "valueString",
+                                       "patientInstruction", "title",      "data",
+                                       "authorString",   "contentString",  "valueMarkdown",
+                                       "valueHumanName", "valueAddress",   "valueContactPoint"};
     return keys.contains(key);
 }
 
@@ -30,11 +34,16 @@ bool isPersonType(const QString &type) {
 
 QString redactReference(const QString &reference) {
     static const QRegularExpression person(
-        R"(((?:^|/)(?:Patient|Practitioner|PractitionerRole|RelatedPerson|Person)/)[^/]+((?:/_history/[^/]+)?)$)");
+        R"(((?:^|/)(?:Patient|Practitioner|PractitionerRole|RelatedPerson|Person)/)[^/]+((?:/_history/[^/]+)?))");
     QString out = reference;
-    const auto match = person.match(reference);
-    if (match.hasMatch())
-        out.replace(match.capturedStart(), match.capturedLength(), match.captured(1) + kRedacted + match.captured(2));
+    int shift = 0;
+    auto matches = person.globalMatch(reference);
+    while (matches.hasNext()) {
+        const auto match = matches.next();
+        const QString replacement = match.captured(1) + kRedacted + match.captured(2);
+        out.replace(match.capturedStart() + shift, match.capturedLength(), replacement);
+        shift += replacement.size() - match.capturedLength();
+    }
     return out;
 }
 
@@ -74,7 +83,8 @@ QJsonValue redact(const QJsonValue &value, const QString &key) {
         return mask(value);
     if (isPhiKey(key))
         return mask(value);
-    if ((key == "reference" || key == "fullUrl") && value.isString())
+    // url covers Attachment.url and other links that embed Patient/id.
+    if ((key == "reference" || key == "fullUrl" || key == "url") && value.isString())
         return redactReference(value.toString());
     if (value.isArray()) {
         QJsonArray out;

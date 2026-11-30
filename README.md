@@ -23,13 +23,15 @@ following the desktop theme and language.
   type; required elements and required code sets (`status`, `intent`,
   `gender`, …) for Patient, Encounter, Observation, Condition,
   MedicationRequest, Procedure, AllergyIntolerance, Immunization, and
-  DiagnosticReport; primitive formats (date, dateTime, instant, id, code);
+  DiagnosticReport; a document starts with a Composition and carries an
+  identifier and a timestamp; a history entry has a request and a response;
+  primitive formats (date, dateTime, instant, id, code);
   FHIR JSON rules (no empty strings, arrays, objects, or nulls); and Bundle
   references (`fullUrl` and `Reference.reference`) that resolve within the
   file. Every issue has a severity, a path, and a message.
 - **Timeline**: one row per dated event (encounters, observations,
   conditions, medication requests, procedures, immunizations, reports, and
-  allergies) in date order, grouped by patient, each with a one-line summary
+  allergies) in the order of the times as written, grouped by patient, each with a one-line summary
   such as `Hemoglobin A1c 7.2 %` or `Metformin 500 mg PO BID`. Times show as
   recorded, in their own offset.
 - **Trends**: numeric observations that share a code (LOINC first) and a unit

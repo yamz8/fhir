@@ -9,7 +9,7 @@ Rectangle {
     property int end: 0
     readonly property bool highlighted: end > start && end <= body.length
 
-    color: "#111114"
+    color: win.panel
     clip: true
 
     function reveal() {
@@ -56,10 +56,10 @@ Rectangle {
             selectByMouse: true
             persistentSelection: true
             font.family: win.mono
-            font.pixelSize: 12
-            color: "#d6d6da"
+            font.pixelSize: win.px(12)
+            color: win.textColor
             selectionColor: Qt.alpha(theme.accent, 0.45)
-            selectedTextColor: "#ffffff"
+            selectedTextColor: theme.accentForeground
             textFormat: TextEdit.PlainText
             wrapMode: TextEdit.NoWrap
         }

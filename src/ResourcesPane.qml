@@ -38,8 +38,12 @@ Item {
             refIndex = (refIndex + step + refs.length) % refs.length
     }
     function follow(i) {
-        if (i >= 0 && i < refs.length && refs[i].target >= 0)
-            win.openResource(refs[i].target, "")
+        if (i < 0 || i >= refs.length || refs[i].target < 0)
+            return
+        if (refs[i].contained)
+            highlightPath = refs[i].targetPath || ""
+        else
+            win.openResource(refs[i].target, refs[i].targetPath || "")
     }
     function activate() {
         if (current && current.header)
@@ -89,7 +93,7 @@ Item {
                     anchors.leftMargin: 6
                     anchors.rightMargin: 6
                     radius: Math.min(4, theme.radius)
-                    color: row.selected ? Qt.rgba(1, 1, 1, 0.07) : hover.hovered ? Qt.rgba(1, 1, 1, 0.03) : "transparent"
+                    color: row.selected ? win.selected : hover.hovered ? win.hover : "transparent"
                     Rectangle {
                         visible: row.selected
                         width: 3
@@ -109,13 +113,13 @@ Item {
                     Label {
                         text: row.model.expanded ? "▾" : "▸"
                         color: win.muted
-                        font.pixelSize: 12
+                        font.pixelSize: win.px(12)
                     }
                     TypeIcon { type: row.model.type || "" }
                     Label {
                         text: row.model.type || ""
                         color: win.textColor
-                        font.pixelSize: 13
+                        font.pixelSize: win.px(13)
                         font.bold: true
                         elide: Text.ElideRight
                         Layout.fillWidth: true
@@ -123,7 +127,7 @@ Item {
                     Label {
                         text: row.model.header ? Number(row.model.count).toLocaleString(Qt.locale(), 'f', 0) : ""
                         color: win.muted
-                        font.pixelSize: 12
+                        font.pixelSize: win.px(12)
                     }
                 }
 
@@ -139,7 +143,7 @@ Item {
                         Label {
                             text: row.model.label || ""
                             color: win.textColor
-                            font.pixelSize: 12
+                            font.pixelSize: win.px(12)
                             font.family: win.mono
                             elide: Text.ElideMiddle
                             Layout.fillWidth: true
@@ -148,7 +152,7 @@ Item {
                             text: row.model.summary || ""
                             visible: text.length > 0
                             color: win.muted
-                            font.pixelSize: 11
+                            font.pixelSize: win.px(11)
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
@@ -163,7 +167,7 @@ Item {
                             id: issueCount
                             anchors.centerIn: parent
                             text: row.model.issues || ""
-                            font.pixelSize: 10
+                            font.pixelSize: win.px(10)
                             font.bold: true
                             color: win.severityColor(["error", "warning", "info"][row.model.worst] || "info")
                         }
@@ -207,7 +211,7 @@ Item {
                     Label {
                         text: pane.shown ? pane.shown.label : ""
                         color: win.textColor
-                        font.pixelSize: 15
+                        font.pixelSize: win.px(15)
                         font.bold: true
                         font.family: win.mono
                         elide: Text.ElideMiddle
@@ -216,7 +220,7 @@ Item {
                     Label {
                         text: pane.shown ? pane.shown.location : ""
                         color: win.muted
-                        font.pixelSize: 11
+                        font.pixelSize: win.px(11)
                         font.family: win.mono
                     }
                 }
@@ -224,7 +228,7 @@ Item {
                     visible: text.length > 0
                     text: pane.shown && pane.shown.fullUrl ? pane.shown.fullUrl : ""
                     color: win.muted
-                    font.pixelSize: 11
+                    font.pixelSize: win.px(11)
                     font.family: win.mono
                     elide: Text.ElideMiddle
                     Layout.fillWidth: true
@@ -237,7 +241,7 @@ Item {
                         required property string modelData
                         text: modelData
                         color: win.severityColor(modelData.split(":")[0])
-                        font.pixelSize: 12
+                        font.pixelSize: win.px(12)
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
@@ -256,7 +260,7 @@ Item {
                     visible: pane.refs.length > 0
                     text: qsTr("References · N for the next, Enter to follow")
                     color: win.muted
-                    font.pixelSize: 11
+                    font.pixelSize: win.px(11)
                 }
                 ListView {
                     id: references
@@ -290,17 +294,18 @@ Item {
                                 text: refRow.modelData.incoming ? qsTr("%1 refers here").arg(refRow.modelData.targetLabel)
                                                                 : refRow.modelData.path
                                 color: win.muted
-                                font.pixelSize: 11
+                                font.pixelSize: win.px(11)
                                 font.family: win.mono
                                 elide: Text.ElideMiddle
                                 Layout.preferredWidth: parent.width * 0.45
                             }
                             Label {
                                 text: refRow.modelData.incoming ? refRow.modelData.path
+                                      : refRow.modelData.contained ? qsTr("%1 (contained)").arg(refRow.modelData.reference)
                                       : refRow.modelData.target >= 0 ? refRow.modelData.targetLabel
                                                                      : qsTr("%1 (not in this file)").arg(refRow.modelData.reference)
                                 color: refRow.modelData.target >= 0 ? win.textColor : win.muted
-                                font.pixelSize: 11
+                                font.pixelSize: win.px(11)
                                 font.family: win.mono
                                 elide: Text.ElideMiddle
                                 Layout.fillWidth: true

@@ -22,7 +22,8 @@ QJsonObject summaryJson(const File &file, const QList<Issue> &issues, const Time
 QJsonObject timelineJson(const File &file, const Timeline &timeline, const Filter &filter, bool redacted);
 QByteArray timelineCsv(const File &file, const Timeline &timeline, const Filter &filter, bool redacted);
 
-TrendSeries trendSeries(const Timeline &timeline, const QList<int> &events);
+// key selects which series when an event carries more than one (a panel).
+TrendSeries trendSeries(const Timeline &timeline, const QList<int> &events, const QString &key = {});
 
 // A printable timeline: PDF pages, or one tall SVG. The format is "pdf" or
 // "svg", as chosen, whatever the file name ends with.

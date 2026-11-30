@@ -51,8 +51,8 @@ public:
     // The resource a Reference.reference points at by fullUrl or Type/id, or
     // -1. Contained (#id) references are the validator's to check.
     int resolve(const QString &reference) const;
-    int indexOfFullUrl(const QString &fullUrl) const { return m_byUrl.value(fullUrl, -1); }
-    int indexOfTypeId(const QString &type, const QString &id) const { return m_byTypeId.value(type + "/" + id, -1); }
+    int indexOfFullUrl(const QString &fullUrl) const;
+    int indexOfTypeId(const QString &type, const QString &id) const;
     // The Patient a resource is about: itself, or its subject or patient.
     int patientOf(int index) const;
     QString patientReference(int index) const;
@@ -67,7 +67,11 @@ private:
     void addParseError(const QJsonParseError &error, const QByteArray &data, int line, int base);
     void buildIndex();
 
-    QHash<QString, int> m_byUrl, m_byTypeId;
+    int pick(const QList<int> &candidates, const QString &version) const;
+
+    // Every resource with that identity, so a versioned reference can pick
+    // the matching meta.versionId instead of whichever copy was indexed first.
+    QHash<QString, QList<int>> m_byUrl, m_byTypeId;
 };
 
 bool isKnownResourceType(const QString &type);

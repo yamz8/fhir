@@ -7,9 +7,21 @@
   "Dates are written like 2024-01-31.": "Les dates s'écrivent comme 2024-01-31.",
   "Clear": "Effacer",
   "Done": "Terminé",
-  "%n errors": { "one": "%n erreur", "many": "%n erreurs", "other": "%n erreurs" },
-  "%n warnings": { "one": "%n avertissement", "many": "%n avertissements", "other": "%n avertissements" },
-  "%n info": { "one": "%n info", "many": "%n infos", "other": "%n infos" },
+  "%n errors": {
+    "one": "%n erreur",
+    "many": "%n erreurs",
+    "other": "%n erreurs"
+  },
+  "%n warnings": {
+    "one": "%n avertissement",
+    "many": "%n avertissements",
+    "other": "%n avertissements"
+  },
+  "%n info": {
+    "one": "%n info",
+    "many": "%n infos",
+    "other": "%n infos"
+  },
   "Structural checks only: no profiles, terminology, or invariants": "Contrôles structurels uniquement : ni profils, ni terminologie, ni invariants",
   "Sorted by severity (S)": "Trié par gravité (S)",
   "In file order (S)": "Dans l'ordre du fichier (S)",
@@ -21,7 +33,11 @@
   "Error": "Erreur",
   "Warning": "Avertissement",
   "Info": "Info",
-  "%1 · %n resources": { "one": "%1 · %n ressource", "many": "%1 · %n ressources", "other": "%1 · %n ressources" },
+  "%1 · %n resources": {
+    "one": "%1 · %n ressource",
+    "many": "%1 · %n ressources",
+    "other": "%1 · %n ressources"
+  },
   "Timeline": "Chronologie",
   "Resources": "Ressources",
   "Issues (%1)": "Problèmes (%1)",
@@ -30,7 +46,11 @@
   "Filtered": "Filtré",
   "Search text and codes": "Chercher dans le texte et les codes",
   "Search  /": "Chercher  /",
-  "%n patients": { "one": "%n patient", "many": "%n patients", "other": "%n patients" },
+  "%n patients": {
+    "one": "%n patient",
+    "many": "%n patients",
+    "other": "%n patients"
+  },
   "Structural checks only · Not for clinical decision-making · ? for shortcuts": "Contrôles structurels uniquement · Pas pour la décision clinique · ? pour les raccourcis",
   "Open a FHIR R4 file": "Ouvrir un fichier FHIR R4",
   "A resource, a Bundle, or an NDJSON bulk export. The file is only read, never changed.": "Une ressource, un Bundle ou un export en masse NDJSON. Le fichier est seulement lu, jamais modifié.",
@@ -64,7 +84,11 @@
   "Quit": "Quitter",
   "Shortcuts": "Raccourcis",
   "fhir runs structural checks only. It is not a certified validator and is not for clinical decision-making.": "fhir n'effectue que des contrôles structurels. Ce n'est pas un validateur certifié et il ne sert pas à la décision clinique.",
-  "%n events": { "one": "%n événement", "many": "%n événements", "other": "%n événements" },
+  "%n events": {
+    "one": "%n événement",
+    "many": "%n événements",
+    "other": "%n événements"
+  },
   "No events match the filter or search": "Aucun événement ne correspond au filtre ou à la recherche",
   "This file has no dated events": "Ce fichier ne contient aucun événement daté",
   "Clear filter": "Effacer le filtre",
@@ -73,7 +97,11 @@
   "Patient": "Patient",
   "Resource": "Ressource",
   "Codes": "Codes",
-  "%n readings with this code": { "one": "%n mesure avec ce code", "many": "%n mesures avec ce code", "other": "%n mesures avec ce code" },
+  "%n readings with this code": {
+    "one": "%n mesure avec ce code",
+    "many": "%n mesures avec ce code",
+    "other": "%n mesures avec ce code"
+  },
   "Show resource  ↵": "Afficher la ressource  ↵",
   "Single resource": "Ressource unique",
   "Bundle": "Bundle",
@@ -87,7 +115,11 @@
   "Unknown error": "Erreur inconnue",
   "Could not export %1: %2": "Impossible d'exporter %1 : %2",
   "Patient %1": "Patient %1",
-  "%n entries": { "one": "%n entrée", "many": "%n entrées", "other": "%n entrées" },
+  "%n entries": {
+    "one": "%n entrée",
+    "many": "%n entrées",
+    "other": "%n entrées"
+  },
   "Generated %1": "Généré le %1",
   "Structural checks only. Not for clinical decision-making.": "Contrôles structurels uniquement. Pas pour la décision clinique.",
   "Identifying details redacted.": "Données identifiantes masquées.",
@@ -103,7 +135,6 @@
   "%1 criticality": "criticité %1",
   "No patient": "Aucun patient",
   "%1 (not in file)": "%1 (absent du fichier)",
-
   "Invalid JSON at line %1, column %2: %3": "JSON invalide ligne %1, colonne %2 : %3",
   "Line %1 is not a JSON object": "La ligne %1 n'est pas un objet JSON",
   "The file is empty": "Le fichier est vide",
@@ -121,7 +152,6 @@
   "fullUrl is not a valid urn:oid": "fullUrl n'est pas une urn:oid valide",
   "fullUrl must not be version specific": "fullUrl ne doit pas désigner une version",
   "fullUrl is neither a urn nor a RESTful Type/id URL": "fullUrl n'est ni une urn ni une URL RESTful Type/id",
-  "fullUrl does not end with %1/%2": "fullUrl ne se termine pas par %1/%2",
   "Entries in a transaction or batch need a request": "Les entrées d'une transaction ou d'un batch exigent une request",
   "request.method is required": "request.method est obligatoire",
   "request.method is not a valid HTTP verb": "request.method n'est pas un verbe HTTP valide",
@@ -163,5 +193,17 @@
   "%1.%2.%3[x] is required": "%1.%2.%3[x] est obligatoire",
   "Patient has neither a name nor an identifier": "Le patient n'a ni nom ni identifiant",
   "Observation has no value, component, member, or dataAbsentReason": "L'Observation n'a ni valeur, ni composant, ni membre, ni dataAbsentReason",
-  "Condition has no code, so it doesn't say what the condition is": "La Condition n'a pas de code et ne dit donc pas de quelle affection il s'agit"
+  "Condition has no code, so it doesn't say what the condition is": "La Condition n'a pas de code et ne dit donc pas de quelle affection il s'agit",
+  "fullUrl does not end with the resource's type and id": "fullUrl ne se termine pas par le type et l'id de la ressource",
+  "Entries in a history bundle need a request": "Les entrées d'un bundle d'historique doivent avoir une request",
+  "Entries in a history bundle need a response": "Les entrées d'un bundle d'historique doivent avoir une response",
+  "A document needs an identifier with a system and a value": "Un document doit avoir un identifiant avec un système et une valeur",
+  "A document needs a timestamp": "Un document doit avoir un horodatage",
+  "A document's first resource must be a Composition": "La première ressource d'un document doit être une Composition",
+  "%1 (contained)": "%1 (inclus)",
+  "Open": "Ouvrir",
+  "Export": "Exporter",
+  "Open FHIR File": "Ouvrir un fichier FHIR",
+  "FHIR JSON": "FHIR JSON",
+  "All files": "Tous les fichiers"
 }
