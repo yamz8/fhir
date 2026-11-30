@@ -44,6 +44,9 @@ class TrendChart : public QQuickPaintedItem {
     Q_PROPERTY(QString unit READ unit WRITE setUnit NOTIFY changed)
     Q_PROPERTY(QVariantList points READ points WRITE setPoints NOTIFY changed)
     Q_PROPERTY(QColor lineColor READ lineColor WRITE setLineColor NOTIFY changed)
+    Q_PROPERTY(QColor textColor READ textColor WRITE setTextColor NOTIFY changed)
+    Q_PROPERTY(QColor mutedColor READ mutedColor WRITE setMutedColor NOTIFY changed)
+    Q_PROPERTY(QColor gridColor READ gridColor WRITE setGridColor NOTIFY changed)
 
 public:
     explicit TrendChart(QQuickItem *parent = nullptr);
@@ -53,10 +56,16 @@ public:
     QString unit() const { return m_series.unit; }
     QVariantList points() const { return m_points; }
     QColor lineColor() const { return m_style.line; }
+    QColor textColor() const { return m_style.text; }
+    QColor mutedColor() const { return m_style.muted; }
+    QColor gridColor() const { return m_style.grid; }
     void setTitle(const QString &title);
     void setUnit(const QString &unit);
     void setPoints(const QVariantList &points);
     void setLineColor(const QColor &color);
+    void setTextColor(const QColor &color);
+    void setMutedColor(const QColor &color);
+    void setGridColor(const QColor &color);
 
 signals:
     void changed();

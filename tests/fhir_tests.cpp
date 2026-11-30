@@ -1,5 +1,7 @@
 #include <QDir>
 #include <QFile>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlExpression>
@@ -272,7 +274,9 @@ private slots:
         QStringList order;
         for (const int index : timeline.groups[0].events)
             order << file.resources[timeline.events[index].resource].id;
-        QCOMPARE(order, QStringList({"c1", "early", "late"}));
+        // 23:00-05:00 is later in UTC than 01:00Z, but the row shows the clock as
+        // written, so January 1 comes first.
+        QCOMPARE(order, QStringList({"c1", "late", "early"}));
         QCOMPARE(timeline.events[timeline.groups[0].events[0]].summary, QString("Type 2 diabetes"));
     }
 
@@ -455,10 +459,19 @@ private slots:
         QJsonObject bad = observation(kTestPatient, "2024-02-30", 7.2);
         write(broken, QJsonDocument(bundle({entry(kTestPatient, testPatient()), entry(uuid(111), bad)})).toJson());
         // A document must carry what it references, so this is a warning.
-        write(warned, QJsonDocument(bundle({entry(kTestPatient, testPatient()),
-                                            entry(uuid(112), observation("Patient/elsewhere", "2024-01-01", 7))},
-                                           "document"))
-                          .toJson());
+        // The rest of a document's required shape is present, so the warning is the only issue.
+        const QJsonObject composition{{"resourceType", "Composition"},
+                                      {"id", "comp"},
+                                      {"status", "final"},
+                                      {"type", coded("http://loinc.org", "1", "Note")},
+                                      {"date", "2024-01-01T00:00:00Z"},
+                                      {"title", "Note"}};
+        QJsonObject document = bundle({entry(uuid(112), composition),
+                                       entry(uuid(113), observation("Patient/elsewhere", "2024-01-01", 7))},
+                                      "document");
+        document.insert("identifier", QJsonObject{{"system", "urn:example:docs"}, {"value", "doc-1"}});
+        document.insert("timestamp", "2024-01-01T00:00:00Z");
+        write(warned, QJsonDocument(document).toJson());
         QCOMPARE(runCli({"fhir", "check", clean, "--json"}), 0);
         QCOMPARE(runCli({"fhir", "check", broken, "--json"}), 1);
         QCOMPARE(runCli({"fhir", "check", broken}), 1);
@@ -879,22 +892,164 @@ private slots:
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void reviewFindings()
+    {
+        const QString john = "Patient/john-smith";
+        QJsonObject patient = testPatient("john-smith");
+        QJsonObject copy = patient;
+        copy.insert("meta", QJsonObject{{"versionId", "2"}});
+        patient.insert("meta", QJsonObject{{"versionId", "1"}});
+        QJsonObject noted = observation(john, "2024-01-01", 7.2);
+        noted.insert("note", QJsonArray{QJsonObject{{"text", "Called John Smith at 555-0199"}}});
+        const QJsonObject report{{"resourceType", "DiagnosticReport"},
+                                 {"id", "r1"},
+                                 {"status", "final"},
+                                 {"code", coded("http://loinc.org", "1", "Panel", "Panel")},
+                                 {"subject", QJsonObject{{"reference", john}}},
+                                 {"effectiveDateTime", "2024-03-02"},
+                                 {"conclusion", "John Smith is fine"},
+                                 {"presentedForm", QJsonArray{QJsonObject{{"contentType", "text/plain"},
+                                                                          {"title", "John Smith report"},
+                                                                          {"data", "Sm9obiBTbWl0aA=="}}}}};
+        QJsonObject contained = observation(john, "2024-04-01", 7.0);
+        contained.insert("id", "obs-contained");
+        contained.insert("contained", QJsonArray{QJsonObject{{"resourceType", "Practitioner"}, {"id", "dr1"}}});
+        contained.insert("performer", QJsonArray{QJsonObject{{"reference", "#dr1"}}});
+        const QJsonObject pressure{
+            {"resourceType", "Observation"},
+            {"id", "bp1"},
+            {"status", "final"},
+            {"code", coded("http://loinc.org", "85354-9", "Blood pressure")},
+            {"subject", QJsonObject{{"reference", john}}},
+            {"effectiveDateTime", "2024-05-01"},
+            {"component", QJsonArray{QJsonObject{{"code", coded("http://loinc.org", "8480-6", "Systolic")},
+                                                 {"valueQuantity", QJsonObject{{"value", 120}, {"unit", "mm[Hg]"}}}},
+                                     QJsonObject{{"code", coded("http://loinc.org", "8462-4", "Diastolic")},
+                                                 {"valueQuantity", QJsonObject{{"value", 80}, {"unit", "mm[Hg]"}}}}}}};
+        QJsonObject pressure2 = pressure;
+        pressure2.insert("id", "bp2");
+        pressure2.insert("effectiveDateTime", "2024-06-01");
+        QJsonObject again = patient;
+        // The second copy has the same version as the first, so it is a duplicate
+        // rather than another version. The third is version 2 of the first URL.
+        const File file = loaded(bundle({entry("https://example.org/fhir/Patient/john-smith", patient),
+                                         entry("urn:uuid:00000000-0000-4000-8000-000000000088", again),
+                                         entry("https://example.org/fhir/Patient/john-smith", copy),
+                                         entry(uuid(300), noted), entry(uuid(301), report), entry(uuid(302), contained),
+                                         entry(uuid(303), pressure), entry(uuid(304), pressure2)}));
+        QCOMPARE(file.resolve("https://other.hospital/fhir/Patient/john-smith"), -1);
+        QCOMPARE(file.resolve("https://example.org/fhir/Patient/john-smith"), 1);
+        QCOMPARE(file.resources[file.resolve("Patient/john-smith/_history/2")].json.value("meta").toObject().value("versionId").toString(),
+                 QString("2"));
+        QCOMPARE(file.resolve("#dr1"), -1);
+
+        const Resource *reportResource = nullptr;
+        for (const auto &resource : file.resources)
+            if (resource.type == "DiagnosticReport")
+                reportResource = &resource;
+        QVERIFY(reportResource);
+        const QByteArray shown = QJsonDocument(redact(reportResource->shown).toObject()).toJson();
+        QVERIFY2(!shown.contains("John Smith report") && !shown.contains("Sm9obiBTbWl0aA=="), shown.constData());
+        QVERIFY(shown.contains("Panel"));
+
+        const Timeline timeline = buildTimeline(file);
+        Filter secret;
+        secret.text = "fine";
+        int rawHits = 0, hiddenHits = 0;
+        for (const auto &event : timeline.events) {
+            rawHits += secret.matches(file, event, false);
+            hiddenHits += secret.matches(file, event, true);
+        }
+        QVERIFY(rawHits > 0);
+        QCOMPARE(hiddenHits, 0);
+
+        const QByteArray redacted = QJsonDocument(issuesJson(file, validate(file), true)).toJson();
+        QVERIFY2(!redacted.contains("john-smith"), redacted.constData());
+        QVERIFY(redacted.contains("appears more than once"));
+
+        const auto found = trends(timeline);
+        int pressureSeries = 0;
+        for (auto it = found.begin(); it != found.end(); ++it)
+            pressureSeries += it.key().contains("8480-6") || it.key().contains("8462-4");
+        QCOMPARE(pressureSeries, 2);
+
+        QJsonObject history{{"resourceType", "Bundle"},
+                            {"type", "history"},
+                            {"entry", QJsonArray{QJsonObject{{"fullUrl", "http://example.org/Patient/john-smith"},
+                                                             {"resource", testPatient("john-smith")}}}}};
+        QVERIFY(has(validate(loaded(history)), Severity::Error, "request", "history bundle need a request"));
+        QVERIFY(has(validate(loaded(history)), Severity::Error, "response", "history bundle need a response"));
+
+        QJsonObject document = bundle({entry(kTestPatient, testPatient())}, "document");
+        const QList<Issue> documentIssues = validate(loaded(document));
+        QVERIFY2(has(documentIssues, Severity::Error, "entry", "must be a Composition"), qPrintable(dump(documentIssues)));
+        QVERIFY(has(documentIssues, Severity::Error, "identifier", "needs an identifier"));
+        QVERIFY(has(documentIssues, Severity::Error, "timestamp", "needs a timestamp"));
+
+        const QJsonObject appointment{{"resourceType", "Appointment"},
+                                      {"id", "a1"},
+                                      {"status", "booked"},
+                                      {"start", "not-a-date"},
+                                      {"end", "2024-01-01T10:00:00Z"},
+                                      {"participant", QJsonArray{QJsonObject{{"status", "accepted"}}}}};
+        QVERIFY(has(validate(loaded(appointment)), Severity::Error, "start", "not a valid FHIR instant"));
+
+        QTemporaryDir dir;
+        write(dir.filePath("b.json"), QJsonDocument(bundle({entry(kTestPatient, testPatient()),
+                                                            entry(uuid(310), observation(kTestPatient, "2024-01-01", 7.2)),
+                                                            entry(uuid(311), report)}))
+                                          .toJson());
+        Backend backend;
+        QVERIFY(backend.openPath(dir.filePath("b.json")));
+        const int resources = backend.resourceRows().size();
+        backend.setSearchText("zzzz-no-such-text");
+        QVERIFY(backend.resourceRows().size() < resources);
+        backend.clearFilters();
+        QCOMPARE(backend.searchText(), QString());
+        QCOMPARE(backend.resourceRows().size(), resources);
+        bool containedFollow = false;
+        Backend containedBackend;
+        write(dir.filePath("c.json"), QJsonDocument(contained).toJson());
+        QVERIFY(containedBackend.openPath(dir.filePath("c.json")));
+        for (const auto &row : containedBackend.resourceRows()) {
+            const int index = row.toMap().value("resource").toInt();
+            if (row.toMap().value("header").toBool() || index < 0)
+                continue;
+            for (const auto &ref : containedBackend.references(index)) {
+                if (ref.toMap().value("contained").toBool())
+                    containedFollow = true;
+            }
+        }
+        QVERIFY(containedFollow);
+    }
+
     void themeFallsBack()
     {
         QTemporaryDir dir;
         Theme theme(dir.path());
-        QCOMPARE(theme.accent(), QString("#FFD60A"));
-        QCOMPARE(theme.accentForeground(), QString("black"));
+        QCOMPARE(theme.accent(), QColor("#FFD60A"));
+        QCOMPARE(theme.accentForeground(), QColor("black"));
+        QCOMPARE(theme.background(), QColor("#0e0e10"));
+        QVERIFY(!theme.light());
+        QCOMPARE(theme.textSize(), 12);
     }
 
     void themeReadsAccent()
     {
         QTemporaryDir dir;
         QDir(dir.path()).mkpath("theme");
-        write(dir.path() + "/theme/colors.toml", "accent = \"#112233\"\n");
+        write(dir.path() + "/theme/colors.toml", "accent = \"#112233\"\nbackground = #eff1f5\nmode = light\n");
+        write(dir.path() + "/theme/shell.toml", "[font]\nbase-size = 18\n");
         Theme theme(dir.path());
-        QCOMPARE(theme.accent(), QString("#112233"));
-        QCOMPARE(theme.accentForeground(), QString("white"));
+        QCOMPARE(theme.accent(), QColor("#112233"));
+        QCOMPARE(theme.accentForeground(), QColor("white"));
+        QCOMPARE(theme.background(), QColor("#eff1f5"));
+        QVERIFY(theme.light());
+        QCOMPARE(theme.textSize(), 18);
+        // Bare colors and a trailing comment, as themes write them.
+        write(dir.path() + "/theme/colors.toml", "accent = #abcdef # brand\n");
+        Theme bare(dir.path());
+        QCOMPARE(bare.accent(), QColor("#abcdef"));
     }
 
     void themeFollowsHyprlandRounding()
@@ -904,10 +1059,19 @@ private slots:
         write(command, "#!/bin/sh\ncat '" + response.toUtf8() + "'\n");
         QVERIFY(QFile::setPermissions(command, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
         write(response, "{\"int\":0}");
-        Theme theme(dir.path(), nullptr, command);
+        QLocalServer server;
+        const QString socket = dir.filePath("hypr.sock");
+        QVERIFY2(server.listen(socket), qPrintable(server.errorString()));
+        Theme theme(dir.path(), nullptr, command, socket);
         QCOMPARE(theme.radius(), 0);
+        QVERIFY(server.waitForNewConnection(2000));
+        QLocalSocket *client = server.nextPendingConnection();
+        QVERIFY(client);
         write(response, "{\"int\":6}");
+        client->write("configreloaded>>\n");
+        QVERIFY(client->flush());
         QTRY_COMPARE(theme.radius(), 6);
+        QCOMPARE(theme.roundedScale(), 4);
     }
 
     void translatorFallsBackToEnglish()

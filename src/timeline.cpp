@@ -229,8 +229,12 @@ QDateTime parseFhirDate(const QString &value, bool *hasTime) {
     if (hasTime)
         *hasTime = value.contains('T');
     if (value.contains('T')) {
-        QDateTime when = QDateTime::fromString(value, Qt::ISODateWithMs);
-        return when.isValid() ? when.toUTC() : QDateTime();
+        const QDateTime when = QDateTime::fromString(value, Qt::ISODateWithMs);
+        if (!when.isValid())
+            return {};
+        // The clock as written, not UTC and not this machine's zone, so
+        // 23:00-05:00 stays on that calendar day beside the time the row shows.
+        return QDateTime(when.date(), when.time(), QTimeZone::UTC);
     }
     const QStringList parts = value.split('-');
     const int year = parts.value(0).toInt();
@@ -273,18 +277,48 @@ Timeline buildTimeline(const File &file, const QLocale &locale) {
             event.codeText = conceptText(coded);
             event.patient = file.patientOf(i);
             event.patientKey = event.patient >= 0 ? file.label(event.patient) : file.patientReference(i);
+            auto addTrend = [&](const QString &code, const QString &title, const QString &unit, double reading) {
+                if (code.isEmpty())
+                    return;
+                const QString key = event.patientKey + "\n" + code + "\n" + unit;
+                if (event.trendKeys.contains(key))
+                    return;
+                event.trendKeys << key;
+                event.trendValues.insert(key, reading);
+                event.trendTitles.insert(key, title);
+                event.trendUnits.insert(key, unit);
+                if (event.trendKey.isEmpty()) {
+                    event.trendKey = key;
+                    event.numeric = true;
+                    event.value = reading;
+                    event.unit = unit;
+                }
+            };
             const QJsonObject q = resource.json.value("valueQuantity").toObject();
             if (resource.type == "Observation" && q.value("value").isDouble()) {
-                event.numeric = true;
-                event.value = q.value("value").toDouble();
-                event.unit = unitOf(q);
                 const QString code = event.codes.isEmpty() ? event.codeText : event.codes.first();
-                if (!code.isEmpty())
-                    event.trendKey = event.patientKey + "\n" + code + "\n" + event.unit;
+                addTrend(code, event.codeText, unitOf(q), q.value("value").toDouble());
+            }
+            // A blood-pressure panel has no top-level value; each component is
+            // its own series (systolic, diastolic) sharing this row's date.
+            if (resource.type == "Observation") {
+                for (const auto &item : resource.json.value("component").toArray()) {
+                    const QJsonObject component = item.toObject();
+                    const QJsonObject quantity = component.value("valueQuantity").toObject();
+                    if (!quantity.value("value").isDouble())
+                        continue;
+                    const QStringList codes = conceptCodes(component.value("code"));
+                    const QString code = codes.isEmpty() ? conceptText(component.value("code")) : codes.first();
+                    addTrend(code, conceptText(component.value("code")), unitOf(quantity),
+                             quantity.value("value").toDouble());
+                }
             }
             event.searchText = QStringList{event.summary, event.type, event.status, event.codeText,
                                            event.codes.join(' ')}
                                    .join('\n');
+            event.redactedSearchText = QStringList{event.redactedSummary, event.type, event.status, event.codeText,
+                                                   event.codes.join(' ')}
+                                           .join('\n');
             events << event;
             break;
         }
@@ -355,7 +389,7 @@ QString displayDate(const Event &event, const QLocale &locale) {
     return locale.toString(recorded.isValid() ? recorded : event.when, QLocale::ShortFormat);
 }
 
-bool Filter::matches(const File &file, const Event &event) const {
+bool Filter::matches(const File &file, const Event &event, bool redacted) const {
     if (!types.isEmpty() && !types.contains(event.type))
         return false;
     if (from.isValid() || to.isValid()) {
@@ -369,18 +403,21 @@ bool Filter::matches(const File &file, const Event &event) const {
         if (patient != id && patient != event.patientKey && !event.patientKey.endsWith("/" + patient))
             return false;
     }
-    if (!text.isEmpty())
+    if (!text.isEmpty()) {
+        const QString &haystack = redacted ? event.redactedSearchText : event.searchText;
         for (const auto &word : text.split(' ', Qt::SkipEmptyParts))
-            if (!event.searchText.contains(word, Qt::CaseInsensitive))
+            if (!haystack.contains(word, Qt::CaseInsensitive))
                 return false;
+    }
     return true;
 }
 
 QHash<QString, QList<int>> trends(const Timeline &timeline) {
     QHash<QString, QList<int>> found;
     for (int i = 0; i < timeline.events.size(); ++i)
-        if (!timeline.events[i].trendKey.isEmpty())
-            found[timeline.events[i].trendKey] << i;
+        for (const QString &key : timeline.events[i].trendKeys)
+            if (!key.isEmpty())
+                found[key] << i;
     for (auto it = found.begin(); it != found.end();)
         it = it.value().size() < 2 ? found.erase(it) : std::next(it);
     return found;

@@ -11,7 +11,7 @@ Popup {
     anchors.centerIn: Overlay.overlay
     width: Math.min(460, win.width - 48)
     padding: 20
-    Material.roundedScale: theme.radius
+    Material.roundedScale: theme.roundedScale
 
     background: Rectangle {
         color: win.raised
@@ -39,14 +39,14 @@ Popup {
 
         Label {
             text: qsTr("Filter the timeline")
-            font.pixelSize: 16
+            font.pixelSize: win.px(16)
             font.bold: true
             color: win.textColor
         }
         Label {
             text: qsTr("Resource types")
             color: win.muted
-            font.pixelSize: 12
+            font.pixelSize: win.px(12)
         }
         Flow {
             id: types
@@ -55,6 +55,7 @@ Popup {
             Repeater {
                 model: backend.timelineTypes
                 delegate: CheckBox {
+                    Material.roundedScale: theme.roundedScale
                     required property var modelData
                     text: qsTr("%1 (%2)").arg(modelData.type).arg(modelData.count)
                     checked: modelData.enabled
@@ -67,6 +68,7 @@ Popup {
             Layout.fillWidth: true
             TextField {
                 id: from
+                Material.roundedScale: theme.roundedScale
                 placeholderText: qsTr("From (YYYY-MM-DD)")
                 Layout.fillWidth: true
                 selectByMouse: true
@@ -74,6 +76,7 @@ Popup {
             }
             TextField {
                 id: to
+                Material.roundedScale: theme.roundedScale
                 placeholderText: qsTr("To (YYYY-MM-DD)")
                 Layout.fillWidth: true
                 selectByMouse: true
@@ -85,12 +88,13 @@ Popup {
             visible: false
             text: qsTr("Dates are written like 2024-01-31.")
             color: win.errorColor
-            font.pixelSize: 12
+            font.pixelSize: win.px(12)
         }
         RowLayout {
             Layout.fillWidth: true
             Button {
                 focusPolicy: Qt.NoFocus
+                Material.roundedScale: theme.roundedScale
                 text: qsTr("Clear")
                 flat: true
                 onClicked: {
@@ -101,6 +105,7 @@ Popup {
             Item { Layout.fillWidth: true }
             Button {
                 focusPolicy: Qt.NoFocus
+                Material.roundedScale: theme.roundedScale
                 text: qsTr("Done")
                 highlighted: true
                 onClicked: popup.apply()

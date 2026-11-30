@@ -11,7 +11,7 @@ Popup {
     anchors.centerIn: Overlay.overlay
     width: Math.min(620, win.width - 48)
     padding: 24
-    Material.roundedScale: theme.radius
+    Material.roundedScale: theme.roundedScale
 
     background: Rectangle {
         color: win.raised
@@ -46,7 +46,7 @@ Popup {
         spacing: 14
         Label {
             text: qsTr("Shortcuts")
-            font.pixelSize: 18
+            font.pixelSize: win.px(18)
             font.bold: true
             color: win.textColor
         }
@@ -63,7 +63,7 @@ Popup {
                     text: index % 2 === 0 ? entry[0] : entry[1]
                     color: index % 2 === 0 ? theme.accent : win.textColor
                     font.family: index % 2 === 0 ? win.mono : Qt.application.font.family
-                    font.pixelSize: 13
+                    font.pixelSize: win.px(13)
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: index % 2 === 1
                 }
@@ -72,7 +72,7 @@ Popup {
         Label {
             text: qsTr("fhir runs structural checks only. It is not a certified validator and is not for clinical decision-making.")
             color: win.muted
-            font.pixelSize: 11
+            font.pixelSize: win.px(11)
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }

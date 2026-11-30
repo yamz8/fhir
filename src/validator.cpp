@@ -101,8 +101,13 @@ Format formatOf(const QString &key, const QString &parentKey, const QString &res
         return Format::Instant;
     if (dateTimes.contains(key) || key.endsWith("DateTime"))
         return Format::DateTime;
-    if ((key == "start" || key == "end") && (parentKey == "period" || parentKey.endsWith("Period")))
-        return Format::DateTime;
+    if (key == "start" || key == "end") {
+        if (parentKey == "period" || parentKey.endsWith("Period"))
+            return Format::DateTime;
+        // Appointment.start and Slot.start are instants; Period.start is a dateTime.
+        if (parentKey.isEmpty() && (resourceType == "Appointment" || resourceType == "Slot"))
+            return Format::Instant;
+    }
     return Format::None;
 }
 
@@ -116,7 +121,7 @@ public:
             m_bundleType = m_file.resources.first().json.value("type").toString();
             checkBundle();
         }
-        QHash<QString, int> seen;
+        QHash<QString, QList<int>> seen;
         for (int i = 0; i < m_file.resources.size(); ++i) {
             const Resource &resource = m_file.resources[i];
             if (resource.container)
@@ -131,10 +136,14 @@ public:
             checkResource(resource.json, m_base, true);
             const QString key = resource.type + "/" + resource.id;
             if (!resource.id.isEmpty() && !resource.type.isEmpty()) {
-                if (seen.contains(key) && !differentVersions(seen.value(key), i))
+                bool duplicate = false;
+                for (int previous : seen.value(key))
+                    duplicate = duplicate || !differentVersions(previous, i);
+                if (duplicate)
+                    // The id sits in the value, so redaction can hide a person's.
                     add(Severity::Warning, childPath(m_base, "id"),
-                        tr("%1 appears more than once in this file").arg(key));
-                seen.insert(key, i);
+                        tr("%1 appears more than once in this file").arg(resource.type), key);
+                seen[key] << i;
             }
         }
         if (m_conditional > 0)
@@ -183,9 +192,19 @@ private:
             add(Severity::Error, "type", tr("Bundle.type is not a valid bundle type"), type);
         if (bundle.contains("entry") && !bundle.value("entry").isArray())
             add(Severity::Error, "entry", tr("Bundle.entry must be an array"));
+        if (type == "document") {
+            const QJsonObject identifier = bundle.value("identifier").toObject();
+            if (identifier.value("system").toString().isEmpty() || identifier.value("value").toString().isEmpty())
+                add(Severity::Error, "identifier", tr("A document needs an identifier with a system and a value"));
+            if (!bundle.contains("timestamp"))
+                add(Severity::Error, "timestamp", tr("A document needs a timestamp"));
+            const bool composition = m_file.resources.size() > 1 && m_file.resources.at(1).type == "Composition";
+            if (!composition)
+                add(Severity::Error, "entry", tr("A document's first resource must be a Composition"));
+        }
         const bool request = type == "transaction" || type == "batch";
 
-        QHash<QString, int> fullUrls;
+        QHash<QString, QList<int>> fullUrls;
         for (int i = 1; i < m_file.resources.size(); ++i) {
             const Resource &resource = m_file.resources[i];
             m_index = i;
@@ -213,12 +232,15 @@ private:
                 if (!resource.resourcePath.isEmpty() && needFullUrl.contains(type) && !outcome)
                     add(Severity::Warning, "fullUrl", tr("Entry has no fullUrl, so other entries can't reference it"));
             } else {
-                if (fullUrls.contains(fullUrl) && !differentVersions(fullUrls.value(fullUrl), i))
+                int conflict = -1;
+                for (int previous : fullUrls.value(fullUrl))
+                    if (!differentVersions(previous, i))
+                        conflict = previous;
+                if (conflict >= 0)
                     add(Severity::Error, "fullUrl",
-                        tr("fullUrl is also used by entry %1").arg(m_file.resources[fullUrls.value(fullUrl)].entry),
-                        fullUrl);
+                        tr("fullUrl is also used by entry %1").arg(m_file.resources[conflict].entry), fullUrl);
                 else
-                    fullUrls.insert(fullUrl, i);
+                    fullUrls[fullUrl] << i;
                 static const QRegularExpression uuid(
                     "^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
                 static const QRegularExpression oid(R"(^urn:oid:[0-2](\.(0|[1-9][0-9]*))+$)");
@@ -239,8 +261,14 @@ private:
                     else if (match.captured(1) != resource.type ||
                              (!resource.id.isEmpty() && match.captured(2) != resource.id))
                         add(Severity::Warning, "fullUrl",
-                            tr("fullUrl does not end with %1/%2").arg(resource.type, resource.id), fullUrl);
+                            tr("fullUrl does not end with the resource's type and id"), fullUrl);
                 }
+            }
+            if (type == "history") {
+                if (!entry.contains("request"))
+                    add(Severity::Error, "request", tr("Entries in a history bundle need a request"));
+                if (!entry.contains("response"))
+                    add(Severity::Error, "response", tr("Entries in a history bundle need a response"));
             }
             if (request) {
                 const QJsonObject req = entry.value("request").toObject();

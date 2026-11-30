@@ -151,7 +151,7 @@ QJsonObject timelineJson(const File &file, const Timeline &timeline, const Filte
         QJsonArray events;
         for (const int index : group.events) {
             const Event &event = timeline.events[index];
-            if (!filter.matches(file, event))
+            if (!filter.matches(file, event, redacted))
                 continue;
             events << QJsonObject{{"date", event.date},
                                   {"type", event.type},
@@ -177,7 +177,7 @@ QByteArray timelineCsv(const File &file, const Timeline &timeline, const Filter 
         const QString label = patientLabel(file, timeline, group, redacted);
         for (const int index : group.events) {
             const Event &event = timeline.events[index];
-            if (filter.matches(file, event))
+            if (filter.matches(file, event, redacted))
                 out += csvRow({label, event.date, event.type, summaryOf(event, redacted), event.status,
                                event.codes.join(' '), file.label(event.resource, redacted)});
         }
@@ -185,19 +185,23 @@ QByteArray timelineCsv(const File &file, const Timeline &timeline, const Filter 
     return out;
 }
 
-TrendSeries trendSeries(const Timeline &timeline, const QList<int> &events) {
+TrendSeries trendSeries(const Timeline &timeline, const QList<int> &events, const QString &key) {
     TrendSeries series;
     for (const int index : events) {
         const Event &event = timeline.events[index];
-        series.title = event.codeText;
-        series.unit = event.unit;
-        series.points << TrendPoint{event.when, event.value};
+        const QString use = !key.isEmpty() ? key : event.trendKey;
+        series.title = event.trendTitles.value(use, event.codeText);
+        series.unit = event.trendUnits.value(use, event.unit);
+        series.points << TrendPoint{event.when, event.trendValues.value(use, event.value)};
     }
     return series;
 }
 
 bool saveAtomically(const QString &path, const QByteArray &data, QString *error) {
     QSaveFile file(path);
+    // A directory that can't hold a temp file fails the save, rather than
+    // truncating the target and rewriting it in place.
+    file.setDirectWriteFallback(false);
     if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
         if (error)
             *error = file.errorString();
@@ -251,7 +255,7 @@ QList<Block> layoutTimeline(const File &file, const Timeline &timeline, const Fi
         const PatientGroup &group = timeline.groups[g];
         QList<int> visible;
         for (const int index : group.events)
-            if (filter.matches(file, timeline.events[index]))
+            if (filter.matches(file, timeline.events[index], redacted))
                 visible << index;
         if (visible.isEmpty())
             continue;
@@ -273,16 +277,17 @@ QList<Block> layoutTimeline(const File &file, const Timeline &timeline, const Fi
         QList<TrendSeries> charts;
         QSet<QString> drawn;
         for (const int index : visible) {
-            const QString key = timeline.events[index].trendKey;
-            if (key.isEmpty() || drawn.contains(key) || !found.contains(key))
-                continue;
-            drawn.insert(key);
-            QList<int> points;
-            for (const int point : found.value(key))
-                if (filter.matches(file, timeline.events[point]))
-                    points << point;
-            if (points.size() >= 2)
-                charts << trendSeries(timeline, points);
+            for (const QString &key : timeline.events[index].trendKeys) {
+                if (key.isEmpty() || drawn.contains(key) || !found.contains(key))
+                    continue;
+                drawn.insert(key);
+                QList<int> points;
+                for (const int point : found.value(key))
+                    if (filter.matches(file, timeline.events[point], redacted))
+                        points << point;
+                if (points.size() >= 2)
+                    charts << trendSeries(timeline, points, key);
+            }
         }
         for (int i = 0; i < charts.size(); i += 2) {
             const QList<TrendSeries> row = charts.mid(i, 2);
@@ -333,6 +338,7 @@ bool exportTimelineDocument(const QString &path, const QString &format, const Fi
                             const Filter &filter, bool redacted, const QLocale &locale, QString *error) {
     const bool svg = format == "svg";
     QSaveFile out(path);
+    out.setDirectWriteFallback(false);
     if (!out.open(QIODevice::WriteOnly)) {
         if (error)
             *error = out.errorString();

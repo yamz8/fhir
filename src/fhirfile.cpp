@@ -262,27 +262,67 @@ void File::buildIndex() {
         const Resource &resource = resources[i];
         if (resource.container || resource.type.isEmpty())
             continue;
-        if (!resource.fullUrl.isEmpty() && !m_byUrl.contains(resource.fullUrl))
-            m_byUrl.insert(resource.fullUrl, i);
-        if (!resource.id.isEmpty() && !m_byTypeId.contains(resource.type + "/" + resource.id))
-            m_byTypeId.insert(resource.type + "/" + resource.id, i);
+        if (!resource.fullUrl.isEmpty())
+            m_byUrl[resource.fullUrl] << i;
+        if (!resource.id.isEmpty())
+            m_byTypeId[resource.type + "/" + resource.id] << i;
         // A RESTful fullUrl names the resource too, even when its id differs.
+        // Only for relative Type/id lookup; an absolute URL must match fullUrl.
         const auto match = restful.match(resource.fullUrl);
-        if (match.hasMatch() && !m_byTypeId.contains(match.captured(1) + "/" + match.captured(2)))
-            m_byTypeId.insert(match.captured(1) + "/" + match.captured(2), i);
+        if (match.hasMatch()) {
+            const QString key = match.captured(1) + "/" + match.captured(2);
+            if (!m_byTypeId.value(key).contains(i))
+                m_byTypeId[key] << i;
+        }
     }
+}
+
+int File::indexOfFullUrl(const QString &fullUrl) const {
+    const auto it = m_byUrl.constFind(fullUrl);
+    return it == m_byUrl.constEnd() || it->isEmpty() ? -1 : it->first();
+}
+
+int File::indexOfTypeId(const QString &type, const QString &id) const {
+    const auto it = m_byTypeId.constFind(type + "/" + id);
+    return it == m_byTypeId.constEnd() || it->isEmpty() ? -1 : it->first();
+}
+
+int File::pick(const QList<int> &candidates, const QString &version) const {
+    if (candidates.isEmpty())
+        return -1;
+    if (version.isEmpty())
+        return candidates.first();
+    for (int index : candidates)
+        if (resources[index].json.value("meta").toObject().value("versionId").toString() == version)
+            return index;
+    return -1;
 }
 
 int File::resolve(const QString &reference) const {
     if (reference.isEmpty() || reference.startsWith('#'))
         return -1;
-    if (m_byUrl.contains(reference))
-        return m_byUrl.value(reference);
-    static const QRegularExpression restful(R"((?:^|/)([A-Z][A-Za-z]+)/([A-Za-z0-9\-\.]{1,64})(/_history/[^/]+)?$)");
-    const auto match = restful.match(reference);
-    if (match.hasMatch())
-        return m_byTypeId.value(match.captured(1) + "/" + match.captured(2), -1);
-    return -1;
+    // A versioned reference names one meta.versionId. The version is stripped
+    // before matching, then applied, so Patient/1/_history/2 is not Patient/1.
+    QString base = reference;
+    QString version;
+    static const QRegularExpression versioned(R"(^(.*)/_history/([^/]+)$)");
+    const auto versionMatch = versioned.match(reference);
+    if (versionMatch.hasMatch()) {
+        base = versionMatch.captured(1);
+        version = versionMatch.captured(2);
+    }
+    // Absolute URLs and urns match fullUrl only. Matching the Type/id tail
+    // would link https://other.example/Patient/1 to a local Patient/1.
+    if (base.contains("://") || base.startsWith("urn:")) {
+        if (m_byUrl.contains(base))
+            return pick(m_byUrl.value(base), version);
+        return m_byUrl.contains(reference) ? pick(m_byUrl.value(reference), QString()) : -1;
+    }
+    static const QRegularExpression relative(R"(^([A-Z][A-Za-z]+)/([A-Za-z0-9\-\.]{1,64})$)");
+    const auto match = relative.match(base);
+    if (!match.hasMatch())
+        return -1;
+    return pick(m_byTypeId.value(match.captured(1) + "/" + match.captured(2)), version);
 }
 
 QString File::patientReference(int index) const {

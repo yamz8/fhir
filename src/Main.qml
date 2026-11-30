@@ -11,22 +11,27 @@ ApplicationWindow {
     minimumHeight: 480
     visible: true
     title: backend.loaded ? qsTr("%1 — FHIR").arg(backend.fileName) : "FHIR"
-    color: "#0e0e10"
+    color: theme.background
 
-    Material.theme: Material.Dark
+    Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
-    Material.roundedScale: theme.radius
-    Material.background: "#0e0e10"
+    Material.background: theme.background
+    Material.foreground: theme.foreground
 
-    readonly property color panel: "#151518"
-    readonly property color raised: "#1c1c21"
-    readonly property color line: "#26262c"
-    readonly property color textColor: "#e8e8ea"
-    readonly property color muted: "#8b8b93"
-    readonly property color errorColor: "#ff6b6b"
-    readonly property color warningColor: "#f2b14c"
-    readonly property color infoColor: "#6aa9ff"
+    readonly property color panel: theme.colors.darker_background
+    readonly property color raised: theme.colors.lighter_background
+    readonly property color line: Qt.alpha(theme.foreground, 0.14)
+    readonly property color textColor: theme.foreground
+    readonly property color muted: theme.colors.muted
+    readonly property color errorColor: theme.colors.red
+    readonly property color warningColor: theme.colors.yellow
+    readonly property color infoColor: theme.colors.blue
+    readonly property color hover: Qt.alpha(theme.foreground, 0.06)
+    readonly property color selected: Qt.alpha(theme.foreground, theme.light ? 0.1 : 0.08)
     readonly property string mono: "monospace"
+
+    // Omarchy's text size is a 12 px root. Every explicit size scales from it.
+    function px(n) { return Math.max(1, Math.round(n * theme.textSize / 12)) }
 
     // 0 timeline, 1 resources, 2 issues.
     property int view: 0
@@ -161,7 +166,7 @@ ApplicationWindow {
                         Layout.maximumWidth: 280
                         Label {
                             text: backend.fileName
-                            font.pixelSize: 15
+                            font.pixelSize: win.px(15)
                             font.bold: true
                             color: win.textColor
                             elide: Text.ElideMiddle
@@ -169,7 +174,7 @@ ApplicationWindow {
                         }
                         Label {
                             text: qsTr("%1 · %n resources", "", backend.resourceCount).arg(backend.kind)
-                            font.pixelSize: 11
+                            font.pixelSize: win.px(11)
                             color: win.muted
                             elide: Text.ElideRight
                             Layout.fillWidth: true
@@ -225,12 +230,12 @@ ApplicationWindow {
                             verticalAlignment: TextInput.AlignVCenter
                             color: win.textColor
                             selectionColor: Qt.alpha(theme.accent, 0.45)
-                            font.pixelSize: 13
+                            font.pixelSize: win.px(13)
                             clip: true
                             selectByMouse: true
                             // Search once typing pauses, not on every key: a large
                             // file rebuilds thousands of rows per search.
-                            onTextChanged: searchPause.restart()
+                            onTextChanged: if (!win.syncingSearch) searchPause.restart()
                             Keys.onReturnPressed: content.forceActiveFocus()
                             Keys.onEnterPressed: content.forceActiveFocus()
                             Keys.onDownPressed: content.forceActiveFocus()
@@ -242,7 +247,7 @@ ApplicationWindow {
                             anchors.leftMargin: 10
                             text: search.activeFocus ? qsTr("Search text and codes") : qsTr("Search  /")
                             color: win.muted
-                            font.pixelSize: 13
+                            font.pixelSize: win.px(13)
                         }
                     }
                 }
@@ -276,14 +281,14 @@ ApplicationWindow {
                         text: backend.message.length > 0 ? backend.message
                               : qsTr("%n patients", "", backend.patientCount)
                         color: backend.message.length > 0 ? win.textColor : win.muted
-                        font.pixelSize: 11
+                        font.pixelSize: win.px(11)
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
                     Label {
                         text: qsTr("Structural checks only · Not for clinical decision-making · ? for shortcuts")
                         color: win.muted
-                        font.pixelSize: 11
+                        font.pixelSize: win.px(11)
                         elide: Text.ElideLeft
                         Layout.maximumWidth: win.width * 0.6
                     }
@@ -306,7 +311,7 @@ ApplicationWindow {
             }
             Label {
                 text: qsTr("Open a FHIR R4 file")
-                font.pixelSize: 22
+                font.pixelSize: win.px(22)
                 color: win.textColor
                 Layout.alignment: Qt.AlignHCenter
             }
@@ -319,6 +324,7 @@ ApplicationWindow {
             }
             Button {
                 focusPolicy: Qt.NoFocus
+                Material.roundedScale: theme.roundedScale
                 text: qsTr("Open…")
                 highlighted: true
                 Layout.alignment: Qt.AlignHCenter
@@ -327,7 +333,7 @@ ApplicationWindow {
             Label {
                 text: qsTr("Ctrl+O, or drop a .json or .ndjson file here")
                 color: win.muted
-                font.pixelSize: 12
+                font.pixelSize: win.px(12)
                 Layout.alignment: Qt.AlignHCenter
             }
             Label {
@@ -357,7 +363,7 @@ ApplicationWindow {
                 Label {
                     text: qsTr("Opening %1…").arg(backend.loadingName)
                     color: win.textColor
-                    font.pixelSize: 15
+                    font.pixelSize: win.px(15)
                     Layout.alignment: Qt.AlignHCenter
                 }
             }
@@ -372,7 +378,7 @@ ApplicationWindow {
             width: Math.min(parent.width - 48, loadErrorLabel.implicitWidth + 32)
             height: loadErrorLabel.implicitHeight + 16
             radius: Math.min(4, theme.radius)
-            color: "#3a1d1f"
+            color: Qt.alpha(win.errorColor, 0.35)
             Label {
                 id: loadErrorLabel
                 anchors.centerIn: parent
@@ -389,11 +395,24 @@ ApplicationWindow {
         interval: 150
         onTriggered: backend.searchText = search.text
     }
+    // Clear filter wipes the search in C++; the field is not bound to it.
+    property bool syncingSearch: false
+    Connections {
+        target: backend
+        function onFilterChanged() {
+            if (search.activeFocus || search.text === backend.searchText)
+                return
+            win.syncingSearch = true
+            search.text = backend.searchText
+            searchPause.stop()
+            win.syncingSearch = false
+        }
+    }
 
     Menu {
         id: exportMenu
         onClosed: content.forceActiveFocus()
-        Material.roundedScale: theme.radius
+        Material.roundedScale: theme.roundedScale
         MenuItem { text: qsTr("Validation report as JSON"); onTriggered: backend.requestExport("issues-json") }
         MenuItem { text: qsTr("Validation report as CSV"); onTriggered: backend.requestExport("issues-csv") }
         MenuSeparator {}
@@ -419,7 +438,7 @@ ApplicationWindow {
             id: chipLabel
             anchors.centerIn: parent
             color: chip.ink
-            font.pixelSize: 11
+            font.pixelSize: win.px(11)
             font.bold: true
         }
         TapHandler { onTapped: chip.clicked() }

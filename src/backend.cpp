@@ -1,6 +1,7 @@
 #include "backend.h"
 
 #include <QDir>
+#include <QEventLoopLocker>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QJsonArray>
@@ -279,6 +280,9 @@ void Backend::exportInBackground(const QString &kind, const QString &path) {
         emit exportingChanged();
         finishExport(path, watcher->result());
     });
+    // Closing the window must not abandon a write that is still going.
+    auto *locker = new QEventLoopLocker;
+    connect(watcher, &QFutureWatcher<QString>::finished, watcher, [locker] { delete locker; });
     watcher->setFuture(QtConcurrent::run(&Backend::runExport, job));
 }
 
@@ -340,6 +344,8 @@ void Backend::clearFilters() {
     m_filter = Filter();
     emit filterChanged();
     rebuildTimelineRows();
+    rebuildResourceRows();
+    rebuildIssueRows();
 }
 
 void Backend::setSortBySeverity(bool sort) {
@@ -356,8 +362,15 @@ void Backend::toggleType(const QString &type) {
 }
 
 void Backend::relocalize() {
-    if (m_file.kind == File::Kind::Empty)
+    if (m_file.kind == File::Kind::Empty && m_file.parseIssues.isEmpty())
         return;
+    // Issue text was translated when the file opened; a language switch has
+    // to build it again or the report stays in the old language.
+    m_issues = validate(m_file);
+    const IssueCounts counts = countIssues(m_issues);
+    m_errors = counts.errors;
+    m_warnings = counts.warnings;
+    m_infos = counts.infos;
     m_timeline = buildTimeline(m_file, QLocale());
     m_trends = trends(m_timeline);
     indexResources();
@@ -421,7 +434,12 @@ QVariant Backend::timelineCell(int row, const QString &role) const {
     if (role == "date") return displayDate(event, QLocale());
     if (role == "summary") return summaryOf(event, m_redact);
     if (role == "status") return event.status;
-    if (role == "hasTrend") return m_trends.contains(event.trendKey);
+    if (role == "hasTrend") {
+        for (const QString &key : event.trendKeys)
+            if (m_trends.contains(key))
+                return true;
+        return false;
+    }
     return {};
 }
 
@@ -466,7 +484,7 @@ void Backend::rebuildTimelineRows() {
         for (const int index : group.events) {
             const Event &event = m_timeline.events[index];
             typeCounts[event.type] += 1;
-            if (m_filter.matches(m_file, event))
+            if (m_filter.matches(m_file, event, m_redact))
                 m_timelineRowList << TimelineRow{g, index, 0};
         }
         m_timelineRowList[header].count = m_timelineRowList.size() - header - 1;
@@ -557,11 +575,33 @@ QVariantList Backend::references(int index) const {
     QList<QPair<QString, QString>> found;
     collectReferences(m_file.resources[index].shown, QString(), found);
     for (const auto &[path, reference] : found) {
+        if (reference.startsWith('#')) {
+            // #id points at a contained resource in this same entry, not at
+            // something missing from the file.
+            QString containedPath;
+            const QJsonArray contained = m_file.resources[index].json.value("contained").toArray();
+            for (int i = 0; i < contained.size(); ++i) {
+                if (contained[i].toObject().value("id").toString() == reference.mid(1)) {
+                    containedPath = indexPath(childPath(m_file.resources[index].resourcePath, "contained"), i);
+                    break;
+                }
+            }
+            out << QVariantMap{{"path", path},
+                               {"reference", reference},
+                               {"target", containedPath.isEmpty() ? -1 : index},
+                               {"targetPath", containedPath},
+                               {"targetLabel", reference},
+                               {"contained", !containedPath.isEmpty()},
+                               {"incoming", false}};
+            continue;
+        }
         const int target = m_file.resolve(reference);
         out << QVariantMap{{"path", path},
                            {"reference", m_redact ? redactReference(reference) : reference},
                            {"target", target},
+                           {"targetPath", QString()},
                            {"targetLabel", target >= 0 ? m_file.label(target, m_redact) : QString()},
+                           {"contained", false},
                            {"incoming", false}};
     }
     // What points here, so a Patient leads to its encounters and results.
@@ -593,16 +633,27 @@ QVariantMap Backend::eventDetail(int index) const {
                        {"resource", event.resource},
                        {"label", m_file.label(event.resource, m_redact)},
                        {"hasTrend", false}};
-    if (m_trends.contains(event.trendKey)) {
-        const TrendSeries series = trendSeries(m_timeline, m_trends.value(event.trendKey));
+    QVariantList seriesList;
+    for (const QString &key : event.trendKeys) {
+        if (!m_trends.contains(key))
+            continue;
+        const TrendSeries series = trendSeries(m_timeline, m_trends.value(key), key);
         QVariantList points;
         for (const auto &point : series.points)
             points << QVariantMap{{"when", point.when.toMSecsSinceEpoch()}, {"value", point.value}};
+        seriesList << QVariantMap{{"title", series.title},
+                                  {"unit", series.unit},
+                                  {"points", points},
+                                  {"count", points.size()}};
+    }
+    if (!seriesList.isEmpty()) {
+        const QVariantMap first = seriesList.first().toMap();
         detail.insert("hasTrend", true);
-        detail.insert("trendTitle", series.title);
-        detail.insert("trendUnit", series.unit);
-        detail.insert("trendPoints", points);
-        detail.insert("trendCount", points.size());
+        detail.insert("trends", seriesList);
+        detail.insert("trendTitle", first.value("title"));
+        detail.insert("trendUnit", first.value("unit"));
+        detail.insert("trendPoints", first.value("points"));
+        detail.insert("trendCount", first.value("count"));
     }
     return detail;
 }
